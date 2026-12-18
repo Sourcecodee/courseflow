@@ -5,14 +5,15 @@ const { authenticateUser } = require("../middleware/authenticate");
 
 router.post("/", createUser);
 
-router.post("/login", authenticateUser, loginUser);
+router.post("/login", loginUser);
 
+router.use(authenticateUser);
 router.get("/", getAllUsers);
 
-router.get("/:id", authenticateUser, getUser);
+router.get("/:id", getUser);
 
-router.put("/:id", authenticateUser, updateUser);
+router.put("/:id", updateUser);
 
-router.post("/logout", authenticateUser, logoutUser);
+router.post("/logout", logoutUser);
 
 module.exports = router;

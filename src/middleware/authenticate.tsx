@@ -3,25 +3,22 @@ import type { RequestHandler } from "express";
 const User = require("../models/User");
 
 const authenticateUser: RequestHandler = async (req, res, next) => {
-    const email = req.body?.email as string | undefined;
-    const { id } = req.params;
+    const userId = req.session.userId;
+
+    if (!userId) {
+        return res.status(401).json({
+            success: false,
+            message: "Authentication required"
+        });
+    }
 
     try {
-        if (!id && !email) {
-            return res.status(400).json({
-                success: false,
-                message: "User ID or email is required"
-            });
-        }
-
-        const user = id
-            ? await User.findById(id)
-            : await User.findOne({ email });
+        const user = await User.findById(userId).select("-password");
 
         if (!user) {
-            return res.status(404).json({
+            return res.status(401).json({
                 success: false,
-                message: "User not found"
+                message: "Authentication required"
             });
         }
 
