@@ -4,6 +4,8 @@ const session = require("express-session");
 const authRoutes = require("./routes/auth");
 
 const app = express();
+app.set("trust proxy", false);
+
 const sessionSecret = process.env.SESSION_SECRET;
 
 if (!sessionSecret) {
@@ -36,6 +38,8 @@ app.use(
 );
 
 app.use("/api/auth", authRoutes);
+
+app.use("/api/audit", require("./routes/audit"));
 
 app.get("/api/health", (req: any, res: any) => {
   res.status(200).json({

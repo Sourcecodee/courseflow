@@ -2,6 +2,7 @@ import type { RequestHandler } from "express";
 
 const User = require("../models/User");
 const bcrypt = require("bcrypt");
+import { logAction } from "../utils/auditLogger";
 
 interface CreateUserBody {
     fName: string;
@@ -49,6 +50,10 @@ const loginUser: RequestHandler = async (req, res) => {
         const user = await User.findOne({ email: email.trim().toLowerCase() });
 
         if (!user || !(await bcrypt.compare(password, user.password))) {
+            await logAction("login.failed", user?._id ?? null, req.ip, {
+                reason: "invalid_credentials"
+            });
+
             return res.status(401).json({
                 success: false,
                 message: "Invalid email or password"
@@ -65,6 +70,9 @@ const loginUser: RequestHandler = async (req, res) => {
             });
         });
         req.session.userId = user._id.toString();
+        await logAction("login.succeeded", user._id, req.ip, {
+            method: "password"
+        });
 
         res.status(200).json({
             success: true,
@@ -88,6 +96,8 @@ const loginUser: RequestHandler = async (req, res) => {
 
 const logoutUser: RequestHandler = async (req, res) => {
     try {
+        const userId = req.user?._id;
+
         await new Promise<void>((resolve, reject) => {
             req.session.destroy((error) => {
                 if (error) {
@@ -99,10 +109,13 @@ const logoutUser: RequestHandler = async (req, res) => {
         });
 
         res.clearCookie("courseflow.sid", { path: "/" });
+        await logAction("logout.succeeded", userId ?? null, req.ip);
+
         res.status(200).json({
             success: true,
             message: "User logged out successfully"
         });
+
     } catch (error) {
         console.error("Error logging out user:", error);
         res.status(500).json({
@@ -112,13 +125,23 @@ const logoutUser: RequestHandler = async (req, res) => {
     }
 }
 
-const getUser: RequestHandler = (req, res) => {
+const getUser: RequestHandler = async (req, res) => {
     const user = req.user;
 
     if (!user) {
         return res.status(401).json({
             success: false,
             message: "User authentication is required"
+        });
+    }
+
+    try {
+        await logAction("user.read", user._id, req.ip);
+    } catch (error) {
+        console.error("Error recording user read audit log:", error);
+        return res.status(500).json({
+            success: false,
+            message: "An error occurred while retrieving the user"
         });
     }
 
@@ -137,6 +160,9 @@ const getUser: RequestHandler = (req, res) => {
 const getAllUsers: RequestHandler = async (req, res) => {
     try {
         const users = await User.find();
+        await logAction("users.listed", req.user?._id ?? null, req.ip, {
+            count: users.length
+        });
 
         res.status(200).json({
             success: true,
@@ -199,6 +225,7 @@ const createUser: RequestHandler = async (req, res) => {
         });
 
         await user.save();
+        await logAction("user.created", user._id, req.ip);
 
         res.status(201).json({
             success: true,
@@ -292,6 +319,11 @@ const updateUser: RequestHandler = async (req, res) => {
                 message: "User not found"
             });
         }
+
+        await logAction("user.updated", user._id, req.ip, {
+            fields: Object.keys(updateData).filter((field) => field !== "password"),
+            passwordChanged: Object.hasOwn(updateData, "password")
+        });
 
         const {
             _id,
