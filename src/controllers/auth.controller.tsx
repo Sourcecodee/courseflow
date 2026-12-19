@@ -10,6 +10,24 @@ interface CreateUserBody {
     password: string;
 }
 
+const getPasswordValidationError = (password: unknown): string | undefined => {
+    if (typeof password !== "string") {
+        return "Password must be a string";
+    }
+
+    if (Array.from(password).length < 8) {
+        return "Password must be at least 8 characters long";
+    }
+
+    if (Buffer.byteLength(password, "utf8") > 72) {
+        return "Password must not exceed 72 UTF-8 bytes";
+    }
+
+    if (!/\p{L}/u.test(password) || !/\p{N}/u.test(password)) {
+        return "Password must contain at least one letter and one number";
+    }
+};
+
 const loginUser: RequestHandler = async (req, res) => {
     const { email, password } = (req.body ?? {}) as Partial<CreateUserBody>;
 
@@ -17,6 +35,13 @@ const loginUser: RequestHandler = async (req, res) => {
         return res.status(400).json({
             success: false,
             message: "Email and password are required"
+        });
+    }
+
+    if (Buffer.byteLength(password, "utf8") > 72) {
+        return res.status(400).json({
+            success: false,
+            message: "Password must not exceed 72 UTF-8 bytes"
         });
     }
 
@@ -48,7 +73,8 @@ const loginUser: RequestHandler = async (req, res) => {
                 _id: user._id,
                 fName: user.fName,
                 email: user.email,
-                age: user.age
+                age: user.age,
+                role: user.role
             }
         });
     } catch (error) {
@@ -139,15 +165,22 @@ const createUser: RequestHandler = async (req, res) => {
             typeof fName !== "string" ||
             !fName.trim() ||
             typeof email !== "string" ||
-            !email.trim() ||
-            typeof password !== "string" ||
-            !password
+            !email.trim()
         ) {
             return res.status(400).json({
                 success: false,
-                message: "First name, email, and password are required"
+                message: "First name and email are required"
             });
         }
+
+        const passwordError = getPasswordValidationError(password);
+        if (passwordError) {
+            return res.status(400).json({
+                success: false,
+                message: passwordError
+            });
+        }
+
         const normalizedEmail = email.trim().toLowerCase();
         const existingUser = await User.findOne({ email: normalizedEmail });
 
@@ -231,10 +264,11 @@ const updateUser: RequestHandler = async (req, res) => {
         }
 
         if (password !== undefined) {
-            if (typeof password !== "string" || !password) {
+            const passwordError = getPasswordValidationError(password);
+            if (passwordError) {
                 return res.status(400).json({
                     success: false,
-                    message: "Password must be a non-empty string"
+                    message: passwordError
                 });
             }
             updateData.password = await bcrypt.hash(password, 10);
