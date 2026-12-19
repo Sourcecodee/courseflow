@@ -1,4 +1,5 @@
 import type { RequestHandler } from "express";
+import { formatDateForAppTimeZone } from "../utils/dateFormatting";
 
 const User = require("../models/User");
 const bcrypt = require("bcrypt");
@@ -344,8 +345,8 @@ const updateUser: RequestHandler = async (req, res) => {
                 email: updatedEmail,
                 age: updatedAge,
                 role,
-                createdAt,
-                updatedAt
+                createdAt: formatDateForAppTimeZone(createdAt),
+                updatedAt: formatDateForAppTimeZone(updatedAt)
             }
         });
     } catch (error) {
