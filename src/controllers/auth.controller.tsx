@@ -80,6 +80,7 @@ const loginUser: RequestHandler = async (req, res) => {
             message: "User logged in successfully",
             user: {
                 _id: user._id,
+                uuid: user.uuid,
                 fName: user.fName,
                 email: user.email,
                 age: user.age,
@@ -151,6 +152,7 @@ const getUser: RequestHandler = async (req, res) => {
         message: "User retrieved successfully",
         user: {
             _id: user._id,
+            uuid: user.uuid,
             fName: user.fName,
             email: user.email,
             age: user.age
@@ -170,6 +172,7 @@ const getAllUsers: RequestHandler = async (req, res) => {
             message: "Users retrieved successfully",
             users: users.map((user: any) => ({
                 _id: user._id,
+                uuid: user.uuid,
                 fName: user.fName,
                 email: user.email,
                 age: user.age
@@ -233,6 +236,7 @@ const createUser: RequestHandler = async (req, res) => {
             message: "User created successfully",
             user: {
                 _id: user._id,
+                uuid: user.uuid,
                 fName: user.fName,
                 email: user.email,
                 age: user.age
@@ -341,6 +345,7 @@ const updateUser: RequestHandler = async (req, res) => {
             message: "User updated successfully",
             user: {
                 _id,
+                uuid: updatedUser.uuid,
                 fName: updatedFName,
                 email: updatedEmail,
                 age: updatedAge,

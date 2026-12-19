@@ -2,9 +2,11 @@ const express = require("express");
 const cors = require("cors");
 const session = require("express-session");
 const authRoutes = require("./routes/auth");
+const { requestId } = require("./middleware/requestId");
 
 const app = express();
 app.set("trust proxy", false);
+app.use(requestId);
 
 const sessionSecret = process.env.SESSION_SECRET;
 
@@ -19,6 +21,7 @@ app.use(
   cors({
     origin: "http://localhost:5173",
     credentials: true,
+    exposedHeaders: ["X-Request-Id"],
   })
 );
 
@@ -40,6 +43,8 @@ app.use(
 app.use("/api/auth", authRoutes);
 
 app.use("/api/audit", require("./routes/audit"));
+
+app.use("/api/courses", require("./routes/courseRoute"));
 
 app.get("/api/health", (req: any, res: any) => {
   res.status(200).json({
