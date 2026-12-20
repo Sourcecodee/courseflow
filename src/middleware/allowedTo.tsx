@@ -1,7 +1,7 @@
 import type { RequestHandler } from "express";
 import { logAction } from "../utils/auditLogger";
 
-type UserRole = "user" | "admin";
+type UserRole = "user" | "student" | "instructor" | "admin";
 
 const allowedTo = (...roles: UserRole[]): RequestHandler => async (req, res, next) => {
     if (!req.user) {

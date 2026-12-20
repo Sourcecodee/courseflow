@@ -3,14 +3,14 @@ const { createCourse, getAllCourses, getCourse, updateCourse, deleteCourse } = r
 const { authenticateUser } = require('../middleware/authenticate');
 const { allowedTo } = require('../middleware/allowedTo');
 
-courseRoute.post('/', authenticateUser, allowedTo('admin'), createCourse);
+courseRoute.post('/', authenticateUser, allowedTo('admin', 'instructor'), createCourse);
 
 courseRoute.get('/', getAllCourses);
 
 courseRoute.get('/:id', getCourse);
 
-courseRoute.put('/:id', authenticateUser, allowedTo('admin'), updateCourse);
+courseRoute.put('/:id', authenticateUser, allowedTo('admin', 'instructor'), updateCourse);
 
-courseRoute.delete('/:id', authenticateUser, allowedTo('admin'), deleteCourse);
+courseRoute.delete('/:id', authenticateUser, allowedTo('admin', 'instructor'), deleteCourse);
 
 module.exports = courseRoute;

@@ -46,6 +46,8 @@ app.use("/api/audit", require("./routes/audit"));
 
 app.use("/api/courses", require("./routes/courseRoute"));
 
+app.use("/api", require("./routes/learning"));
+
 app.get("/api/health", (req: any, res: any) => {
   res.status(200).json({
     success: true,
