@@ -3,6 +3,7 @@ import { formatDateForAppTimeZone } from "../utils/dateFormatting";
 
 const User = require("../models/User");
 const bcrypt = require("bcrypt");
+const crypto = require("node:crypto");
 import { logAction } from "../utils/auditLogger";
 
 interface CreateUserBody {
@@ -10,7 +11,19 @@ interface CreateUserBody {
     email: string;
     age?: number;
     password: string;
+    role?: string;
 }
+
+const publicUser = (user: any) => ({
+    _id: user._id,
+    uuid: user.uuid,
+    fName: user.fName,
+    email: user.email,
+    age: user.age,
+    role: user.role,
+    createdAt: user.createdAt,
+    updatedAt: user.updatedAt,
+});
 
 const getPasswordValidationError = (password: unknown): string | undefined => {
     if (typeof password !== "string") {
@@ -78,14 +91,7 @@ const loginUser: RequestHandler = async (req, res) => {
         res.status(200).json({
             success: true,
             message: "User logged in successfully",
-            user: {
-                _id: user._id,
-                uuid: user.uuid,
-                fName: user.fName,
-                email: user.email,
-                age: user.age,
-                role: user.role
-            }
+            user: publicUser(user)
         });
     } catch (error) {
         console.error("Error logging in user:", error);
@@ -94,6 +100,23 @@ const loginUser: RequestHandler = async (req, res) => {
             message: "An error occurred while logging in the user"
         });
     }
+};
+
+const getMe: RequestHandler = async (req, res) => {
+    const user = req.user;
+
+    if (!user) {
+        return res.status(401).json({
+            success: false,
+            message: "User authentication is required"
+        });
+    }
+
+    res.status(200).json({
+        success: true,
+        message: "User retrieved successfully",
+        user: publicUser(user)
+    });
 };
 
 const logoutUser: RequestHandler = async (req, res) => {
@@ -188,7 +211,10 @@ const getAllUsers: RequestHandler = async (req, res) => {
 }
 
 const createUser: RequestHandler = async (req, res) => {
-    const { fName, email, age, password } = (req.body ?? {}) as Partial<CreateUserBody>;
+    const { fName, email, age, password, role } = (req.body ?? {}) as Partial<CreateUserBody>;
+
+    // Only self-service roles are allowed. Admin accounts are provisioned separately.
+    const requestedRole = role === "instructor" ? "instructor" : "student";
 
     try {
         if (
@@ -225,7 +251,8 @@ const createUser: RequestHandler = async (req, res) => {
             fName: fName.trim(),
             email: normalizedEmail,
             age,
-            password: await bcrypt.hash(password, 10)
+            password: await bcrypt.hash(password, 10),
+            role: requestedRole
         });
 
         await user.save();
@@ -363,4 +390,96 @@ const updateUser: RequestHandler = async (req, res) => {
     }
 }
 
-export { createUser, getUser, getAllUsers, loginUser, logoutUser, updateUser };
+const forgotPassword: RequestHandler = async (req, res) => {
+    const { email } = (req.body ?? {}) as Partial<CreateUserBody>;
+
+    if (typeof email !== "string" || !email.trim()) {
+        return res.status(400).json({
+            success: false,
+            message: "Email is required"
+        });
+    }
+
+    try {
+        const user = await User.findOne({ email: email.trim().toLowerCase() });
+
+        if (!user) {
+            // Don't reveal whether an account exists, but still return success.
+            return res.status(200).json({
+                success: true,
+                message: "If an account exists for that email, a reset link has been sent"
+            });
+        }
+
+        const rawToken = crypto.randomBytes(32).toString("hex");
+        user.resetPasswordToken = crypto.createHash("sha256").update(rawToken).digest("hex");
+        user.resetPasswordExpires = new Date(Date.now() + 60 * 60 * 1000);
+        await user.save();
+
+        await logAction("password.reset_requested", user._id, req.ip);
+
+        res.status(200).json({
+            success: true,
+            message: "If an account exists for that email, a reset link has been sent",
+            // No mail provider is configured in this demo, so the token is returned in development.
+            ...(process.env.NODE_ENV !== "production" ? { devToken: rawToken } : {})
+        });
+    } catch (error) {
+        console.error("Error requesting password reset:", error);
+        res.status(500).json({
+            success: false,
+            message: "An error occurred while requesting a password reset"
+        });
+    }
+};
+
+const resetPassword: RequestHandler = async (req, res) => {
+    const { token, password } = (req.body ?? {}) as { token?: string; password?: string };
+
+    if (typeof token !== "string" || !token.trim() || typeof password !== "string") {
+        return res.status(400).json({
+            success: false,
+            message: "Token and password are required"
+        });
+    }
+
+    const passwordError = getPasswordValidationError(password);
+    if (passwordError) {
+        return res.status(400).json({ success: false, message: passwordError });
+    }
+
+    try {
+        const hashedToken = crypto.createHash("sha256").update(token.trim()).digest("hex");
+        const user = await User.findOne({
+            resetPasswordToken: hashedToken,
+            resetPasswordExpires: { $gt: new Date() }
+        });
+
+        if (!user) {
+            return res.status(400).json({
+                success: false,
+                message: "This reset link is invalid or has expired"
+            });
+        }
+
+        user.password = await bcrypt.hash(password, 10);
+        user.resetPasswordToken = null;
+        user.resetPasswordExpires = null;
+        await user.save();
+
+        await logAction("password.reset_completed", user._id, req.ip);
+
+        res.status(200).json({
+            success: true,
+            message: "Your password has been reset successfully"
+        });
+    } catch (error) {
+        console.error("Error resetting password:", error);
+        res.status(500).json({
+            success: false,
+            message: "An error occurred while resetting the password"
+        });
+    }
+};
+
+export { createUser, getUser, getAllUsers, loginUser, logoutUser, updateUser, getMe, forgotPassword, resetPassword };
