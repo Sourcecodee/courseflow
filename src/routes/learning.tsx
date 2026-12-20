@@ -7,12 +7,14 @@ const {
   myAssignments, submitAssignment,
   myQuizzes, getQuiz, attemptQuiz,
   myCertificates, analytics,
-  catalogUsers, catalogInstructors, catalogActivity,
+  catalogUsers, catalogInstructors, catalogActivity, catalogCategories, courseReviews, appNotifications,
 } = require('../controllers/learning.controller');
 
 const auth = authenticateUser;
 
+router.get('/categories', catalogCategories);
 router.get('/courses/:courseId/lessons', listLessons);
+router.get('/courses/:id/reviews', courseReviews);
 
 router.get('/lessons/:id', auth, getLesson);
 router.post('/lessons', auth, allowedTo('admin', 'instructor'), createLesson);
@@ -34,8 +36,9 @@ router.post('/quizzes/:id/attempt', auth, attemptQuiz);
 router.get('/certificates', auth, myCertificates);
 
 router.get('/analytics', auth, analytics);
+router.get('/notifications', auth, appNotifications);
 
-router.get('/users', auth, allowedTo('admin'), catalogUsers);
+router.get('/users', auth, allowedTo('admin', 'instructor'), catalogUsers);
 router.get('/instructors', auth, catalogInstructors);
 router.get('/activity-logs', auth, allowedTo('admin'), catalogActivity);
 

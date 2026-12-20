@@ -421,7 +421,7 @@ const forgotPassword: RequestHandler = async (req, res) => {
         res.status(200).json({
             success: true,
             message: "If an account exists for that email, a reset link has been sent",
-            // No mail provider is configured in this demo, so the token is returned in development.
+            // No mail provider is configured, so the token is returned in development.
             ...(process.env.NODE_ENV !== "production" ? { devToken: rawToken } : {})
         });
     } catch (error) {
